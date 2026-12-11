@@ -11,6 +11,14 @@ module Enterprise::Conversation
     super || call_attributes_changed?
   end
 
+  # A contact's own AI reply setting overrides the assistant's mode for their conversations.
+  def bot_handles?
+    mode = contact&.captain_reply_mode
+    return super if mode.blank? || !inbox.captain_active? || inbox.external_bot_active?
+
+    mode == 'auto'
+  end
+
   def with_captain_activity_context(reason:, reason_type:)
     previous_reason = captain_activity_reason
     previous_reason_type = captain_activity_reason_type

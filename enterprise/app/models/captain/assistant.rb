@@ -81,6 +81,13 @@ class Captain::Assistant < ApplicationRecord # rubocop:disable Metrics/ClassLeng
   scope :for_account, ->(account_id) { where(account_id: account_id) }
 
   def draft_mode? = reply_mode.nil? || reply_mode == 'draft'
+
+  # The reply mode for one person: their own setting on the contact if they have one, else the assistant's.
+  def draft_mode_for?(contact)
+    mode = contact&.captain_reply_mode
+    mode.present? ? mode == 'draft' : draft_mode?
+  end
+
   def products_enabled? = products.enabled.exists?
 
   def available_name
