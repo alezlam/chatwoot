@@ -1007,6 +1007,17 @@
             "DESC": "Captain responds only when each inbox is closed."
           },
           "HINT": "Inboxes without business hours configured are always covered."
+        },
+        "REPLY_MODE": {
+          "DRAFT": {
+            "LABEL": "Drafts only",
+            "DESC": "Captain writes a draft reply for every customer; a person reviews it and clicks Send."
+          },
+          "AUTO": {
+            "LABEL": "Auto-reply for everyone",
+            "DESC": "Captain replies to customers by itself and hands over to your team when it can't help."
+          },
+          "HINT": "To make exceptions, open a conversation and set AI auto-reply to On or Off for that person in the contact panel. Auto-reply needs the OpenAI API key in Super Admin."
         }
       },
       "EDIT": {
@@ -1032,7 +1043,12 @@
         },
         "SCHEDULE": {
           "TITLE": "Schedule",
-          "DESCRIPTION": "Choose when Captain replies. Outside this window, conversations are handed to your team."
+          "DESCRIPTION": "Choose when Captain replies. Outside this window, conversations are handed to your team.",
+          "WHEN_TITLE": "When Captain replies"
+        },
+        "REPLY_MODE": {
+          "TITLE": "Reply mode",
+          "DESCRIPTION": "Choose whether Captain only drafts replies or sends them itself."
         },
         "CONTROL_ITEMS": {
           "TITLE": "The Fun Stuff",
