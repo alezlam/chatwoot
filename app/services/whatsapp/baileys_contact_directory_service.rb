@@ -3,7 +3,8 @@
 #
 # Only contacts this inbox already has are touched; the address book never creates contacts. A name is
 # only replaced while it is still a placeholder (blank, a phone number or an "LI." id), so names an
-# agent typed are kept. A hidden-number contact is merged into the contact that has its phone number.
+# agent typed are kept. A hidden-number contact is merged into the contact that has its phone number,
+# and its thread folded into theirs.
 # A WhatsApp profile photo is imported only for contacts without an avatar, so uploaded ones are kept.
 class Whatsapp::BaileysContactDirectoryService
   PLACEHOLDER_NAME = /\A(\+?\d+|LI\.\w+)\z/
@@ -23,11 +24,39 @@ class Whatsapp::BaileysContactDirectoryService
   private
 
   def resolve_contact(entry)
-    phone_contact = contact_inboxes[phone_source_id(entry[:phone])]&.contact
+    phone_contact_inbox = contact_inboxes[phone_source_id(entry[:phone])]
+    phone_contact = phone_contact_inbox&.contact
     lid_contact = contact_inboxes[entry[:lid]]&.contact
-    return phone_contact || lid_contact unless phone_contact && lid_contact && phone_contact.id != lid_contact.id
+    return phone_contact || lid_contact unless phone_contact && lid_contact
 
-    ContactMergeAction.new(account: inbox.account, base_contact: phone_contact, mergee_contact: lid_contact).perform
+    contact = if phone_contact.id == lid_contact.id
+                phone_contact
+              else
+                ContactMergeAction.new(account: inbox.account, base_contact: phone_contact, mergee_contact: lid_contact).perform
+              end
+    fold_conversations(contact, phone_contact_inbox)
+    contact
+  end
+
+  # A merge leaves the person with one thread per id: the phone one and the hidden-id one. In an inbox
+  # locked to a single conversation the hidden-id thread's messages move into the phone thread (the one
+  # replies go out through) and the emptied conversation is removed, so the agent sees one thread.
+  def fold_conversations(contact, phone_contact_inbox)
+    return unless inbox.lock_to_single_conversation?
+
+    conversations = inbox.conversations.where(contact_id: contact.id).order(:id).to_a
+    return if conversations.size < 2
+
+    target = conversations.find { |conversation| conversation.contact_inbox_id == phone_contact_inbox.id } || conversations.last
+    others = conversations - [target]
+    Message.where(conversation_id: others.map(&:id)).update_all(conversation_id: target.id) # rubocop:disable Rails/SkipsModelValidations
+    target.update_columns(folded_attributes(conversations, target)) # rubocop:disable Rails/SkipsModelValidations
+    others.each { |conversation| conversation.reload.destroy! }
+  end
+
+  # The folded thread is as recent as its latest part and stays open if either part was open.
+  def folded_attributes(conversations, target)
+    { last_activity_at: conversations.filter_map(&:last_activity_at).max, status: conversations.any?(&:open?) ? :open : target.status }
   end
 
   def rename(contact, entry)

@@ -28,6 +28,10 @@ const DIRECTORY_BATCH_SIZE = 500;
 // Profile photos: one lookup at a time, spaced out, and re-checked at most weekly per contact.
 const AVATAR_LOOKUP_GAP_MS = 1_500;
 const AVATAR_RECHECK_MS = 7 * 86_400_000;
+// Hidden-id lookups for people we chat with: collected briefly, then asked in small spaced-out batches.
+const LID_LOOKUP_DELAY_MS = 2_000;
+const LID_LOOKUP_BATCH_SIZE = 50;
+const LID_LOOKUP_GAP_MS = 1_500;
 
 const isDirectChat = jid => !!jid && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
 const jidToPhone = jid => /^(\d+)(?::\d+)?@s\.whatsapp\.net$/.exec(jid || '')?.[1] ?? null;
@@ -470,6 +474,7 @@ export class Session extends EventEmitter {
   queueAvatar(phone, lid) {
     const key = phone ? `p:${phone}` : `l:${lid}`;
     if (!this.directory.get(key)?.chatted) this.mergeDirectory([{ phone, lid, chatted: true }]);
+    this.queueLidLookup(phone);
     const checkedAt = this.directory.get(key)?.avatar_checked_at || 0;
     if (Date.now() - checkedAt < AVATAR_RECHECK_MS || this.avatarPending?.has(key)) return;
     (this.avatarPending ||= new Set()).add(key);
@@ -486,6 +491,44 @@ export class Session extends EventEmitter {
     } finally {
       this.avatarPending.delete(key);
       await new Promise(r => setTimeout(r, AVATAR_LOOKUP_GAP_MS));
+    }
+  }
+
+  // The hidden "@lid" id behind a phone number we chat with. WhatsApp answers phone -> id but never
+  // id -> phone, and a customer can write from their hidden id while we know them by number: without
+  // the pairing, Chatwoot keeps them as two contacts with two threads. Each pairing found is shared, so
+  // Chatwoot merges the two, and later messages from the hidden id resolve to the phone here.
+  queueLidLookup(phone) {
+    if (!phone || this.directory.get(`p:${phone}`)?.lid || this.lidLookedUp?.has(phone)) return;
+    (this.lidLookedUp ||= new Set()).add(phone);
+    (this.lidPending ||= new Set()).add(phone);
+    this.lidTimer ||= setTimeout(() => {
+      this.lidTimer = null;
+      const phones = [...this.lidPending];
+      this.lidPending.clear();
+      this.lidQueue = (this.lidQueue || Promise.resolve()).then(() => this.lookupLids(phones));
+    }, LID_LOOKUP_DELAY_MS);
+  }
+
+  async lookupLids(phones) {
+    for (let i = 0; i < phones.length; i += LID_LOOKUP_BATCH_SIZE) {
+      if (!this.sock || this.status !== 'connected') {
+        // Not linked right now: forget these so the next connect asks again.
+        for (const phone of phones.slice(i)) this.lidLookedUp.delete(phone);
+        return;
+      }
+      const batch = phones.slice(i, i + LID_LOOKUP_BATCH_SIZE);
+      const results = await this.sock.onWhatsApp(...batch).catch(err => {
+        this.log.warn({ err: String(err) }, 'hidden id lookup failed');
+        return [];
+      });
+      // `lid` is the "<id>@lid" jid; accept a bare id too, the attribute's shape isn't documented.
+      const lidJid = lid => (!lid ? null : norm(lid.includes('@') ? lid : `${lid}@lid`));
+      const pairs = (results || [])
+        .map(r => ({ phone: jidToPhone(norm(r.jid)), lid: isLidJid(lidJid(r.lid)) ? lidToAddress(lidJid(r.lid)) : null }))
+        .filter(p => p.phone && p.lid);
+      if (pairs.length) this.shareDirectory(this.mergeDirectory(pairs));
+      await new Promise(r => setTimeout(r, LID_LOOKUP_GAP_MS));
     }
   }
 
