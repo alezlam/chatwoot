@@ -5,7 +5,8 @@ RSpec.describe MessageTemplates::HookExecutionService do
   let(:inbox) { create(:inbox, account: account) }
   let(:contact) { create(:contact, account: account) }
   let(:conversation) { create(:conversation, inbox: inbox, account: account, contact: contact, status: :pending) }
-  let(:assistant) { create(:captain_assistant, account: account) }
+  # Auto mode: this spec covers Captain replying by itself. The fork's assistants default to drafts.
+  let(:assistant) { create(:captain_assistant, account: account, config: { 'reply_mode' => 'auto' }) }
 
   before do
     create(:captain_inbox, captain_assistant: assistant, inbox: inbox)
@@ -88,17 +89,6 @@ RSpec.describe MessageTemplates::HookExecutionService do
         create(:message, conversation: conversation, message_type: :incoming, account: account)
       end
 
-      it 'performs captain handoff when quota is exceeded (OOO template will kick in after handoff)' do
-        account.update!(
-          limits: { 'captain_responses' => 100 },
-          custom_attributes: account.custom_attributes.merge('captain_responses_usage' => 100)
-        )
-
-        create(:message, conversation: conversation, message_type: :incoming, account: account)
-
-        expect(conversation.reload.status).to eq('open')
-      end
-
       it 'does not send out of office message when Captain is handling' do
         out_of_office_service = instance_double(MessageTemplates::Template::OutOfOffice)
         allow(MessageTemplates::Template::OutOfOffice).to receive(:new).and_return(out_of_office_service)
@@ -135,44 +125,22 @@ RSpec.describe MessageTemplates::HookExecutionService do
       end
     end
 
-    context 'when captain quota is exceeded within business hours' do
+    # Usage limits were lifted for self-hosted installs (#11): a used-up cloud quota counter no longer
+    # hands the conversation off, Captain keeps answering.
+    context 'when the cloud captain quota counter is used up' do
       before do
-        inbox.update!(working_hours_enabled: true)
-        inbox.working_hours.find_by(day_of_week: Time.current.in_time_zone(inbox.timezone).wday).update!(
-          open_all_day: true,
-          closed_all_day: false
-        )
-
         account.update!(
           limits: { 'captain_responses' => 100 },
           custom_attributes: account.custom_attributes.merge('captain_responses_usage' => 100)
         )
       end
 
-      it 'performs handoff within business hours when quota exceeded' do
-        create(:message, conversation: conversation, message_type: :incoming, account: account)
-
-        expect(conversation.reload.status).to eq('open')
-      end
-
-      it 'emits a usage limit handoff event' do
-        expect(Captain::ConversationEvents).to receive(:handed_off)
-          .with(conversation: conversation, assistant: assistant, source: 'usage_limit', reason_category: :usage_limit, at: kind_of(Time))
+      it 'still schedules captain response job and keeps the conversation pending' do
+        expect(Captain::Conversation::ResponseBuilderJob).to receive(:perform_later).with(conversation, assistant, kind_of(Integer))
 
         create(:message, conversation: conversation, message_type: :incoming, account: account)
-      end
 
-      it 'records the handoff on the outcome when captain V2 is enabled' do
-        account.enable_features!('captain_integration')
-
-        expect do
-          create(:message, conversation: conversation, message_type: :incoming, account: account)
-        end.to change(ConversationOutcome, :count).by(1)
-
-        expect(ConversationOutcome.last).to have_attributes(
-          handoff_reason_category: 'usage_limit',
-          handoff_at: be_present
-        )
+        expect(conversation.reload.status).to eq('pending')
       end
     end
   end
@@ -485,61 +453,6 @@ RSpec.describe MessageTemplates::HookExecutionService do
       expect do
         create(:message, conversation: campaign_conversation, message_type: :incoming, account: account)
       end.not_to(change { campaign_conversation.messages.template.count })
-    end
-  end
-
-  context 'when Captain quota is exceeded and handoff happens' do
-    before do
-      account.update!(
-        limits: { 'captain_responses' => 100 },
-        custom_attributes: account.custom_attributes.merge('captain_responses_usage' => 100)
-      )
-    end
-
-    context 'when outside business hours' do
-      before do
-        inbox.update!(
-          working_hours_enabled: true,
-          out_of_office_message: 'We are currently closed. Please leave your email.',
-          enable_email_collect: false
-        )
-        inbox.working_hours.find_by(day_of_week: Time.current.in_time_zone(inbox.timezone).wday).update!(
-          closed_all_day: true,
-          open_all_day: false
-        )
-      end
-
-      it 'sends out of office message after handoff due to quota exceeded' do
-        expect do
-          create(:message, conversation: conversation, message_type: :incoming, account: account)
-        end.to change { conversation.messages.template.count }.by(1)
-
-        expect(conversation.reload.status).to eq('open')
-        ooo_message = conversation.messages.template.last
-        expect(ooo_message.content).to eq('We are currently closed. Please leave your email.')
-      end
-    end
-
-    context 'when within business hours' do
-      before do
-        inbox.update!(
-          working_hours_enabled: true,
-          out_of_office_message: 'We are currently closed.',
-          enable_email_collect: false
-        )
-        inbox.working_hours.find_by(day_of_week: Time.current.in_time_zone(inbox.timezone).wday).update!(
-          open_all_day: true,
-          closed_all_day: false
-        )
-      end
-
-      it 'does not send out of office message after handoff' do
-        expect do
-          create(:message, conversation: conversation, message_type: :incoming, account: account)
-        end.not_to(change { conversation.messages.template.count })
-
-        expect(conversation.reload.status).to eq('open')
-      end
     end
   end
 end
