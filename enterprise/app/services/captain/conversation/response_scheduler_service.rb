@@ -17,7 +17,7 @@ class Captain::Conversation::ResponseSchedulerService
   private
 
   def job_class
-    @assistant.draft_mode? ? Captain::Conversation::DraftReplyJob : Captain::Conversation::ResponseBuilderJob
+    @assistant.draft_mode_for?(@conversation.contact) ? Captain::Conversation::DraftReplyJob : Captain::Conversation::ResponseBuilderJob
   end
 
   def job_args

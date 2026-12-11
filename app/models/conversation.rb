@@ -268,6 +268,11 @@ class Conversation < ApplicationRecord
     dispatcher_dispatch(CONVERSATION_UPDATED, previous_changes)
   end
 
+  # Whether a bot answers this conversation before a human. Enterprise lets a contact opt in or out of Captain.
+  def bot_handles?
+    inbox.active_bot?
+  end
+
   private
 
   def execute_after_update_commit_callbacks
@@ -318,11 +323,11 @@ class Conversation < ApplicationRecord
 
     return handle_campaign_status if campaign.present?
 
-    set_active_bot_conversation if inbox.active_bot?
+    set_active_bot_conversation if bot_handles?
   end
 
   def handle_campaign_status
-    set_active_bot_conversation if campaign.sender_id.nil? && inbox.active_bot?
+    set_active_bot_conversation if campaign.sender_id.nil? && bot_handles?
   end
 
   def set_active_bot_conversation

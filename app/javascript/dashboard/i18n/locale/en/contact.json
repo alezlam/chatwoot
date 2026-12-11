@@ -8,6 +8,13 @@
     "COPY_SUCCESSFUL": "Copied to clipboard successfully",
     "COMPANY": "Company",
     "LOCATION": "Location",
+    "AI_REPLY": {
+      "LABEL": "AI auto-reply",
+      "HINT": "On: the AI replies to this person by itself. Off: the AI only drafts. Default follows the assistant.",
+      "DEFAULT": "Default",
+      "ON": "On",
+      "OFF": "Off"
+    },
     "BROWSER_LANGUAGE": "Browser Language",
     "CONVERSATION_TITLE": "Conversation Details",
     "VIEW_PROFILE": "View Profile",
