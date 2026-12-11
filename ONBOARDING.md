@@ -11,9 +11,9 @@ The repo's `CLAUDE.md` (a symlink to `AGENTS.md`) holds the deeper notes: archit
 | What | Who grants it | Why |
 | --- | --- | --- |
 | GitHub collaborator on `alezlam/chatwoot` | Alex | Clone, push, merge to `develop` |
-| Railway project **`chatwoot`** (workspace "aspoofer's Projects") | Alex | Deploys, logs, production variables (secrets live here) |
+| Railway project **`chatwoot`** (workspace "hellocadoopet's Projects", login `hello@cadoopet.com`, Hobby plan) | Owner of that login | Deploys, logs, production variables (secrets live here), billing |
 | Supabase org **"aspoofer0224's Org"**, project **`chatwoot`** (`gksrosykxmeujexmwrpm`) | Alex | Database, Storage bucket, S3 keys |
-| Production Chatwoot login | Alex, via `/super_admin` → Users | Test on https://web-production-cf4d6.up.railway.app |
+| Production Chatwoot login | A super admin, via `/super_admin` → Users | Test on https://web-production-14d91.up.railway.app |
 
 Secrets are **never** in the repo or in this doc. Read them from Railway variables once you have access. Alex keeps a copy of the Supabase `postgres` password and S3 keys in a password store.
 
@@ -87,6 +87,7 @@ Then set these keys in `.env`:
 | `POSTGRES_PASSWORD` | `postgres` |
 | `BAILEYS_API_KEY` | output of `openssl rand -hex 32` (any value; Rails and the sidecar read the same `.env`) |
 | `BAILEYS_API_URL` | `http://localhost:4100` |
+| `BAILEYS_PORT` | `4100` (add it: overmind gives every process its own `PORT`, e.g. 5300, and the sidecar would listen there instead) |
 | `BAILEYS_HISTORY_DAYS` | optional, default `30` (`0` disables history import) |
 | `LETTER_OPENER` | optional: `true` opens outgoing emails in the browser instead of sending |
 
@@ -109,6 +110,8 @@ overmind start -f Procfile.dev
 ```
 
 This starts four processes: `backend` (Rails :3000), `worker` (Sidekiq), `vite` (:3036, hot reload) and `baileys` (WhatsApp sidecar :4100). Stop with Ctrl+C or `overmind quit`.
+
+If it says *"it looks like Overmind is already running"* after a reboot or a closed terminal, nothing is running: delete the stale socket with `rm .overmind.sock` and start again. Start Docker Desktop first, or Rails can't reach Postgres on 5433.
 
 - App: http://localhost:3000. Seed login: `john@acme.inc` / `Password1!` (SuperAdmin; `/super_admin` for the admin console)
 - To test WhatsApp Web locally: Settings → Inboxes → Add → WhatsApp → **WhatsApp Web**, then scan the QR with a **test number** (unofficial connection, so bans are possible).
@@ -135,7 +138,7 @@ All of these are already set in Railway. This table is for understanding them; t
 | `RAILS_ENV` | `production` | |
 | `NODE_ENV` | `production` | |
 | `RAILS_LOG_TO_STDOUT` | `true` | |
-| `FRONTEND_URL` | `https://web-production-cf4d6.up.railway.app` (change when a custom domain is added) | |
+| `FRONTEND_URL` | `https://web-production-14d91.up.railway.app` (change when a custom domain is added). WhatsApp Web inboxes register `<FRONTEND_URL>/webhooks/whatsapp/<number>` with the sidecar when linked, so after changing it re-link (or restart) each number | |
 | `ENABLE_ACCOUNT_SIGNUP` | `false` | |
 | `SECRET_KEY_BASE` | random 128-hex | ✅ |
 | `DATABASE_URL` | Supabase **session pooler** as role `chatwoot_app`: `postgres://chatwoot_app.gksrosykxmeujexmwrpm:<pw>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require&schema_search_path=chatwoot,extensions` | ✅ |
@@ -163,6 +166,12 @@ All of these are already set in Railway. This table is for understanding them; t
 
 Managed by Railway (`REDIS_URL`, `REDISHOST`, `REDISPORT`, `REDISUSER`, `REDISPASSWORD`). Don't edit these.
 
+### Set in the app, not in Railway
+
+| Setting | Where | Notes |
+| --- | --- | --- |
+| `CAPTAIN_OPEN_AI_API_KEY` (+ `CAPTAIN_OPEN_AI_MODEL`, `CAPTAIN_OPEN_AI_ENDPOINT`) | `/super_admin/app_config?config=captain` | Needed for AI **auto** replies. Drafts run on the ChatGPT plan connection (AI Studio → Settings → Connect ChatGPT) and don't use it |
+
 ---
 
 ## 4. Production infrastructure
@@ -182,7 +191,7 @@ Settings were applied through Railway's API, not repo config files: Railway reje
 
 ## 5. Deploying
 
-Pushing to `develop` does **not** auto-deploy (the fork isn't visible to Railway's GitHub App). After merging to `develop`, deploy each changed service at the new commit:
+Pushing to `develop` does **not** auto-deploy: Railway's GitHub App can't see `alezlam/chatwoot` (service Settings → Source shows "Could not load branches", and no branch is connected). After merging to `develop`, deploy each changed service at the new commit. To get push-to-deploy, the owner of the `alezlam` GitHub account installs the **Railway** GitHub App with access to this repo, then connects `develop` under each service's Settings → Source.
 
 ```bash
 npm install -g --allow-scripts=@railway/cli @railway/cli && railway login && railway link   # once
@@ -190,14 +199,16 @@ npm install -g --allow-scripts=@railway/cli @railway/cli && railway login && rai
 
 ```bash
 railway api 'mutation($s:String!,$e:String!,$c:String){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e, commitSha:$c) }' \
-  --variables "{\"s\":\"<service-id>\",\"e\":\"3b669258-9fa4-41a0-ae67-00e530977e44\",\"c\":\"$(git rev-parse origin/develop)\"}"
+  --variables "{\"s\":\"<service-id>\",\"e\":\"0aad5bba-8e7b-46fe-9112-529e80ef06e2\",\"c\":\"$(git rev-parse origin/develop)\"}"
 ```
 
 | Service | id |
 | --- | --- |
-| web | `6a97cf6e-24d0-4cf6-b2d2-58abad0376c2` |
-| worker | `fb233090-5fce-4c87-a073-4f672bcaab2b` |
-| baileys | `c2ab4e69-fde0-4d52-b8db-375c27f7a305` |
+| web | `e2ce3efa-c071-4eb6-8aa4-d2935ca76e86` |
+| worker | `79fe310e-fb58-413f-bc3b-3c699323c43f` |
+| baileys | `c76f40cb-1e68-4e27-86eb-722022fca229` |
+
+Project `941d6bc7-c7f0-4192-94c4-e2294260c617`, environment `production` (`0aad5bba-8e7b-46fe-9112-529e80ef06e2`). Runtime logs are kept for 7 days on the Hobby plan.
 
 Order: deploy **`web` before `baileys`** whenever the sidecar sends something new. A `baileys` deploy drops WhatsApp for a few seconds; it reconnects by itself without a re-scan.
 
@@ -211,8 +222,10 @@ Check status and logs: `railway status`, `railway logs --service <name>`.
 - **Region matters**: app services must stay in Singapore next to Supabase. In the US region every query cost about 190 ms and lists hit the 15 s request timeout.
 - **IPv6 egress** must stay on for `worker`: WhatsApp's profile-photo CDN is IPv6-only from Railway.
 - **WhatsApp history is sent once, on a fresh link.** Re-importing means unlink + re-scan. Imported chats land **resolved**, so switch the conversation filter from Open to Resolved/All to see them.
-- **Hidden-number contacts** (`LI.<id>`): WhatsApp hides the number for contacts not saved on the phone. They switch to a name or phone number once WhatsApp reveals it.
+- **Hidden-number contacts** (`LI.<id>`): WhatsApp can send a customer's messages from a hidden id instead of their number. For every number we chat with, the sidecar asks WhatsApp for its hidden id and Chatwoot merges the two contacts and folds their threads (#14). A hidden id whose number we've never chatted with can't be resolved (WhatsApp answers number → id, never id → number); it keeps the `LI.` label until the customer shares a name or number.
+- **No new WhatsApp messages, sidecar logs silent:** the number was logged out (WhatsApp unlinks a device when the phone stays offline for about 14 days, or someone removes it under Linked devices). Re-scan the QR in the inbox settings; the inbox and its history stay. Messages received while logged out don't come back beyond the 30-day history import.
 - **Unofficial API**: WhatsApp can ban numbers used for bulk or automated sending. Test with spare numbers.
+- **AI replies per person:** the contact panel's **AI auto-reply** picks Default (the assistant's mode, drafts today), On (Captain replies by itself) or Off (drafts only) for that one person (#15). Test auto-reply by turning it On for a spare test number only. On needs `CAPTAIN_OPEN_AI_API_KEY`.
 - First production deploy on an empty database: `worker` crashes until `web`'s pre-deploy has created the tables. Redeploy `worker` after.
 
 ---
