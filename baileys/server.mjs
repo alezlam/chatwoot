@@ -22,6 +22,14 @@ const PORT = Number(process.env.BAILEYS_PORT || process.env.PORT || 4100);
 const SESSIONS_DIR = path.resolve(process.env.BAILEYS_SESSIONS_DIR || fileURLToPath(new URL('../storage/baileys', import.meta.url)));
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 
+// Baileys runs background jobs (retry receipts, pre-key uploads, history sync) whose promises nobody awaits.
+// When WhatsApp rejects one of them (e.g. 'bad-request' on a retry request for an undecryptable old
+// message), Node would treat the unhandled rejection as fatal and take every linked number offline, then
+// Railway restarts it and the same backlog crashes it again. Log it and keep the sockets running instead.
+process.on('unhandledRejection', err => {
+  logger.error({ err: String(err?.stack || err) }, 'unhandled rejection (ignored, sidecar keeps running)');
+});
+
 if (!API_KEY) {
   logger.fatal('BAILEYS_API_KEY is required');
   process.exit(1);
