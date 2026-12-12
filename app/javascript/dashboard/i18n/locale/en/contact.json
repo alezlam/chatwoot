@@ -68,6 +68,48 @@
       "CONTACT_LABELS": "Contact Labels",
       "PREVIOUS_CONVERSATIONS": "Previous Conversations",
       "NO_RECORDS_FOUND": "No attributes found"
+    },
+    "AI_AGENT": {
+      "STATE": {
+        "REPLYING": "AI is replying",
+        "TEAM": "Your team is replying",
+        "DRAFTING": "AI drafts, your team sends"
+      },
+      "STATE_HINT": {
+        "REPLYING": "Active now",
+        "TEAM": "AI is paused for this chat",
+        "DRAFTING": "Auto-reply is off for this person"
+      },
+      "TAKE_OVER": "Take over",
+      "LET_AI_REPLY": "Let AI reply",
+      "TAKEN_OVER": "You took over this chat. The AI will stay quiet.",
+      "HANDED_BACK": "The AI will reply to this chat.",
+      "SAVED": "AI setting saved"
+    },
+    "CLIENT_INFO": {
+      "TITLE": "Client info",
+      "STAGE": "Pipeline stage",
+      "NO_STAGE": "Not in pipeline",
+      "PIC": "PIC (follow-up person)",
+      "NO_PIC": "Nobody",
+      "FOLLOW_UP": "Follow-up",
+      "OVERDUE": "Overdue",
+      "FOLLOW_UP_NOTE": "What to follow up, e.g. send Combo A price",
+      "MEMBER_NAME": "Member name",
+      "MEMBER_TIER": "Member tier",
+      "BIRTHDAY": "Birthday",
+      "SAVED": "Client info saved",
+      "SAVE_ERROR": "Could not save. Please try again.",
+      "ADDRESS": "Address",
+      "ADDRESS_PLACEHOLDER": "Delivery address",
+      "PURCHASES": "Purchase records",
+      "ADD_PURCHASE": "+ Add purchase",
+      "NO_PURCHASES": "No purchases yet",
+      "PURCHASE_SUMMARY": "{count} purchase · {total} total | {count} purchases · {total} total",
+      "PURCHASE_ITEM": "What they bought, e.g. Combo A",
+      "PURCHASE_AMOUNT": "Amount (RM)",
+      "SAVE_PURCHASE": "Save purchase",
+      "REMOVE_PURCHASE": "Remove"
     }
   },
   "EDIT_CONTACT": {
@@ -681,7 +723,7 @@
   },
   "PIPELINE": {
     "HEADER": "Sales pipeline",
-    "DESCRIPTION": "{count} customers. Drag a card to move it to the next stage. Customers who chatted in the last 30 days start in New lead.",
+    "DESCRIPTION": "{count} customer. Drag a card to move it to the next stage. Customers who chatted in the last 30 days start in New lead. | {count} customers. Drag a card to move it to the next stage. Customers who chatted in the last 30 days start in New lead.",
     "REFRESH": "Refresh",
     "REMOVE": "Remove from pipeline",
     "MORE": "+{count} more",
@@ -694,6 +736,8 @@
       "CLOSING": "Closing",
       "PAYMENT_MADE": "Payment made",
       "SENT": "Sent"
-    }
+    },
+    "PIC_ALL": "All PICs",
+    "PIC_ME": "My customers"
   }
 }

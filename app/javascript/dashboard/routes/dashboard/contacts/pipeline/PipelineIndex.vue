@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import Draggable from 'vuedraggable';
 import { useAlert } from 'dashboard/composables';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { dynamicTime } from 'shared/helpers/timeHelper';
 import PipelineAPI from 'dashboard/api/pipeline';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -13,7 +13,29 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 
 const { t } = useI18n();
 const router = useRouter();
+const store = useStore();
 const accountId = useMapGetter('getCurrentAccountId');
+const agents = useMapGetter('agents/getAgents');
+
+// '' = everyone, 'me' = my customers, or a user id.
+const picFilter = ref('');
+const agentName = id =>
+  agents.value.find(agent => agent.id === Number(id))?.available_name ||
+  agents.value.find(agent => agent.id === Number(id))?.name;
+
+const followUp = contact => {
+  const at = contact.additional_attributes?.follow_up_at;
+  if (!at) return null;
+  return {
+    label: new Date(at).toLocaleString([], {
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+    overdue: new Date(at) < new Date(),
+  };
+};
 
 const stages = ref([]);
 const isLoading = ref(true);
@@ -24,7 +46,9 @@ const total = computed(() =>
 
 const fetchBoard = async () => {
   try {
-    const { data } = await PipelineAPI.get();
+    const { data } = await PipelineAPI.get(
+      picFilter.value ? { pic: picFilter.value } : {}
+    );
     stages.value = data.stages;
   } catch {
     useAlert(t('PIPELINE.LOAD_ERROR'));
@@ -68,7 +92,10 @@ const openContact = contact => {
   }
 };
 
-onMounted(fetchBoard);
+onMounted(() => {
+  fetchBoard();
+  if (!agents.value.length) store.dispatch('agents/get');
+});
 </script>
 
 <template>
@@ -79,17 +106,30 @@ onMounted(fetchBoard);
           {{ t('PIPELINE.HEADER') }}
         </h1>
         <p class="text-sm text-n-slate-11">
-          {{ t('PIPELINE.DESCRIPTION', { count: total }) }}
+          {{ t('PIPELINE.DESCRIPTION', { count: total }, total) }}
         </p>
       </div>
-      <Button
-        icon="i-lucide-refresh-cw"
-        :label="t('PIPELINE.REFRESH')"
-        slate
-        faded
-        sm
-        @click="fetchBoard"
-      />
+      <div class="flex items-center gap-2">
+        <select
+          v-model="picFilter"
+          class="!mb-0 !w-auto !h-8 !py-0 text-sm"
+          @change="fetchBoard"
+        >
+          <option value="">{{ t('PIPELINE.PIC_ALL') }}</option>
+          <option value="me">{{ t('PIPELINE.PIC_ME') }}</option>
+          <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+            {{ agent.available_name || agent.name }}
+          </option>
+        </select>
+        <Button
+          icon="i-lucide-refresh-cw"
+          :label="t('PIPELINE.REFRESH')"
+          slate
+          faded
+          sm
+          @click="fetchBoard"
+        />
+      </div>
     </header>
     <div v-if="isLoading" class="flex items-center justify-center flex-1">
       <Spinner :size="24" />
@@ -146,6 +186,34 @@ onMounted(fetchBoard);
                 >
                   {{ dynamicTime(element.last_activity_at) }}
                 </span>
+                <div
+                  v-if="
+                    element.additional_attributes?.pic_user_id ||
+                    followUp(element)
+                  "
+                  class="flex flex-wrap items-center gap-1.5 mt-1.5"
+                >
+                  <span
+                    v-if="element.additional_attributes?.pic_user_id"
+                    class="inline-flex items-center gap-1 px-1.5 rounded text-xs bg-n-alpha-2 text-n-slate-11"
+                  >
+                    <span class="i-lucide-user-round size-3" />
+                    {{ agentName(element.additional_attributes.pic_user_id) }}
+                  </span>
+                  <span
+                    v-if="followUp(element)"
+                    class="inline-flex items-center gap-1 px-1.5 rounded text-xs"
+                    :class="
+                      followUp(element).overdue
+                        ? 'bg-n-ruby-3 text-n-ruby-11'
+                        : 'bg-n-alpha-2 text-n-slate-11'
+                    "
+                    :title="element.additional_attributes.follow_up_note"
+                  >
+                    <span class="i-lucide-calendar-clock size-3" />
+                    {{ followUp(element).label }}
+                  </span>
+                </div>
               </div>
               <button
                 class="invisible p-0.5 rounded text-n-slate-10 hover:text-n-ruby-11 group-hover:visible"

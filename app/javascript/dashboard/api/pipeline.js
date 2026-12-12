@@ -6,8 +6,8 @@ class PipelineAPI extends ApiClient {
     super('pipeline', { accountScoped: true });
   }
 
-  get() {
-    return axios.get(this.url);
+  get(params = {}) {
+    return axios.get(this.url, { params });
   }
 
   move(contactId, stage) {
