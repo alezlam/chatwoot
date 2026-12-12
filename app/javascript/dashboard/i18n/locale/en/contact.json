@@ -299,7 +299,6 @@
       "ID": "(ID: {identifier})"
     }
   },
-
   "CONTACTS_LAYOUT": {
     "HEADER": {
       "TITLE": "Contacts",
@@ -621,7 +620,6 @@
       "CONFIRM_SINGLE": "Delete contact"
     }
   },
-
   "COMPOSE_NEW_CONVERSATION": {
     "CONTACT_SEARCH": {
       "ERROR_MESSAGE": "We couldn’t complete the search. Please try again."
@@ -679,6 +677,23 @@
         "DISCARD": "Discard",
         "SEND": "Send ({keyCode})"
       }
+    }
+  },
+  "PIPELINE": {
+    "HEADER": "Sales pipeline",
+    "DESCRIPTION": "{count} customers. Drag a card to move it to the next stage. Customers who chatted in the last 30 days start in New lead.",
+    "REFRESH": "Refresh",
+    "REMOVE": "Remove from pipeline",
+    "MORE": "+{count} more",
+    "LOAD_ERROR": "Could not load the pipeline. Please try again.",
+    "MOVE_ERROR": "Could not move the customer. The board has been reloaded.",
+    "STAGES": {
+      "NEW_LEAD": "New lead",
+      "REPLIED": "Replied",
+      "POTENTIAL": "Potential",
+      "CLOSING": "Closing",
+      "PAYMENT_MADE": "Payment made",
+      "SENT": "Sent"
     }
   }
 }

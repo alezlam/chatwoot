@@ -236,6 +236,8 @@ Rails.application.routes.draw do
             end
           end
 
+          get 'pipeline', to: 'pipeline#show'
+          patch 'pipeline/contacts/:contact_id', to: 'pipeline#update', as: :pipeline_contact
           resources :companies, only: [:index, :show, :create, :update, :destroy] do
             collection do
               get :search
