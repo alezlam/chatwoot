@@ -184,3 +184,9 @@ if resource.channel_type == 'Channel::Whatsapp' && resource.channel.respond_to?(
   json.recording_enabled resource.channel.try(:recording_enabled?)
   json.transcription_enabled resource.channel.try(:transcription_enabled?)
 end
+
+## AI Studio (Captain): whether an assistant answers this inbox, and its assistant-wide reply mode
+if resource.respond_to?(:captain_active?)
+  json.captain_active resource.captain_active?
+  json.captain_reply_mode resource.captain_assistant&.draft_mode? == false ? 'auto' : 'draft'
+end

@@ -7,8 +7,6 @@ import {
 } from 'shared/helpers/CustomErrors';
 import { useExactTimestamp } from 'shared/composables/useExactTimestamp';
 import { useAdmin } from 'dashboard/composables/useAdmin';
-import { useAccount } from 'dashboard/composables/useAccount';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import ContactInfoRow from './ContactInfoRow.vue';
 import ViewAllConversations from './ViewAllConversations.vue';
 import Avatar from 'next/avatar/Avatar.vue';
@@ -48,10 +46,8 @@ export default {
   emits: ['panelClose'],
   setup() {
     const { isAdmin } = useAdmin();
-    const { isCloudFeatureEnabled } = useAccount();
     return {
       isAdmin,
-      isCloudFeatureEnabled,
       exactTimestamp: useExactTimestamp(),
     };
   },
@@ -110,13 +106,6 @@ export default {
 
       return username.toString().replace(/^@+/, '');
     },
-    captainEnabled() {
-      return this.isCloudFeatureEnabled(FEATURE_FLAGS.CAPTAIN);
-    },
-    // '' follows the assistant's reply mode; 'auto' / 'draft' is this person's own setting.
-    captainReplyMode() {
-      return this.additionalAttributes.captain_reply_mode || '';
-    },
     formattedWhatsappUsername() {
       return this.whatsappUsername ? `@${this.whatsappUsername}` : '';
     },
@@ -162,13 +151,6 @@ export default {
     },
     cancelNameEdit() {
       this.isEditingName = false;
-    },
-    onCaptainReplyModeChange(event) {
-      this.updateContactField({
-        additional_attributes: {
-          captain_reply_mode: event.target.value || null,
-        },
-      });
     },
     onFieldUpdate(field, value) {
       this.updateContactField({ [field]: value });
@@ -342,31 +324,6 @@ export default {
             :title="$t('CONTACT_PANEL.LOCATION')"
           />
           <SocialProfileLinks :profiles="socialProfiles" class="my-2" />
-          <label
-            v-if="captainEnabled"
-            class="flex items-center justify-between w-full gap-2 text-sm text-n-slate-11"
-            :title="$t('CONTACT_PANEL.AI_REPLY.HINT')"
-          >
-            <span class="flex items-center gap-2">
-              <span class="i-lucide-bot text-sm text-n-slate-10" />
-              {{ $t('CONTACT_PANEL.AI_REPLY.LABEL') }}
-            </span>
-            <select
-              :value="captainReplyMode"
-              class="!mb-0 !w-auto !h-8 !py-0 text-sm"
-              @change="onCaptainReplyModeChange"
-            >
-              <option value="">
-                {{ $t('CONTACT_PANEL.AI_REPLY.DEFAULT') }}
-              </option>
-              <option value="auto">
-                {{ $t('CONTACT_PANEL.AI_REPLY.ON') }}
-              </option>
-              <option value="draft">
-                {{ $t('CONTACT_PANEL.AI_REPLY.OFF') }}
-              </option>
-            </select>
-          </label>
         </div>
       </div>
       <div class="flex items-center w-full mt-0.5 gap-2">

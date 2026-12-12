@@ -14,6 +14,8 @@ import ContactConversations from './ContactConversations.vue';
 import ConversationAction from './ConversationAction.vue';
 import ConversationParticipant from './ConversationParticipant.vue';
 import ContactInfo from './contact/ContactInfo.vue';
+import AiAgentCard from './contact/AiAgentCard.vue';
+import ClientInfo from './contact/ClientInfo.vue';
 import ContactNotes from './contact/ContactNotes.vue';
 import ConversationInfo from './ConversationInfo.vue';
 import CustomAttributes from './customAttributes/CustomAttributes.vue';
@@ -77,6 +79,9 @@ const isLinearConnected = computed(
 
 const store = useStore();
 const currentChat = useMapGetter('getSelectedChat');
+const showAiAgentCard = computed(() =>
+  isCloudFeatureEnabled(FEATURE_FLAGS.CAPTAIN)
+);
 const conversationId = computed(() => props.conversationId);
 const conversationMetadataGetter = useMapGetter(
   'conversationMetadata/getConversationMetadata'
@@ -147,6 +152,7 @@ onMounted(() => {
       @close="closeContactPanel"
     />
     <ContactInfo :contact="contact" :channel-type="channelType" />
+    <AiAgentCard v-if="showAiAgentCard" :contact="contact" />
     <div class="px-2 pb-8 list-group">
       <Draggable
         :list="conversationSidebarItems"
@@ -159,8 +165,19 @@ onMounted(() => {
         @end="onDragEnd"
       >
         <template #item="{ element }">
+          <div v-if="element.name === 'client_info'">
+            <AccordionItem
+              :title="$t('CONTACT_PANEL.CLIENT_INFO.TITLE')"
+              :is-open="isContactSidebarItemOpen('is_client_info_open')"
+              @toggle="
+                value => toggleSidebarUIState('is_client_info_open', value)
+              "
+            >
+              <ClientInfo :contact="contact" />
+            </AccordionItem>
+          </div>
           <div
-            v-if="element.name === 'conversation_actions'"
+            v-else-if="element.name === 'conversation_actions'"
             class="conversation--actions"
           >
             <AccordionItem

@@ -34,6 +34,18 @@ RSpec.describe 'Pipeline API', type: :request do
     end
   end
 
+  describe 'GET /pipeline?pic=' do
+    it 'shows only the customers a person follows up' do
+      mine = create(:contact, account: account, additional_attributes: { 'pipeline_stage' => 'closing', 'pic_user_id' => agent.id })
+      create(:contact, account: account, additional_attributes: { 'pipeline_stage' => 'closing', 'pic_user_id' => agent.id + 1 })
+
+      get "/api/v1/accounts/#{account.id}/pipeline", params: { pic: 'me' }, headers: headers
+      closing = response.parsed_body['stages'].find { |s| s['key'] == 'closing' }
+      expect(closing['contacts'].pluck('id')).to eq([mine.id])
+      expect(closing['count']).to eq(1)
+    end
+  end
+
   describe 'PATCH /pipeline/contacts/:id' do
     let(:contact) { create(:contact, account: account, additional_attributes: { 'city' => 'KL' }) }
 
